@@ -44,7 +44,7 @@ func TestTaxExchangeRate(t *testing.T) {
 	})
 
 	t.Run("exchange rate is ignored outside the french extended format", func(t *testing.T) {
-		doc, err := testInvoiceFromFormat(fixture, ubl.FormatPeppol)
+		doc, err := testInvoiceFromFormat(fixture, ubl.FormatEN16931)
 		require.NoError(t, err)
 
 		assert.Nil(t, doc.TaxExchangeRate)
@@ -86,7 +86,7 @@ func TestTaxExchangeRate(t *testing.T) {
 		require.True(t, ok)
 		// Force a non-French-extended format on parse; the element should
 		// still be honored since the source document carries it explicitly.
-		env, err := ubl.Import(in, ubl.WithFormat(ubl.FormatPeppol))
+		env, err := ubl.Import(in, ubl.WithFormat(ubl.FormatEN16931))
 		require.NoError(t, err)
 
 		inv, ok := env.Extract().(*bill.Invoice)
@@ -156,7 +156,7 @@ func TestOrderingExtendedParties(t *testing.T) {
 	})
 
 	t.Run("addressee is ignored outside the french extended format", func(t *testing.T) {
-		doc, err := testInvoiceFromFormat(fixture, ubl.FormatPeppol)
+		doc, err := testInvoiceFromFormat(fixture, ubl.FormatEN16931)
 		require.NoError(t, err)
 
 		assert.Nil(t, doc.AccountingCustomerParty.Party.ServiceProviderParty)
@@ -210,7 +210,7 @@ func TestPartyAgent(t *testing.T) {
 	})
 
 	t.Run("agents are ignored outside the french extended format", func(t *testing.T) {
-		doc, err := testInvoiceFromFormat(fixture, ubl.FormatPeppol)
+		doc, err := testInvoiceFromFormat(fixture, ubl.FormatEN16931)
 		require.NoError(t, err)
 
 		assert.Nil(t, doc.AccountingSupplierParty.Party.AgentParty)
@@ -282,7 +282,7 @@ func TestPaymentPayer(t *testing.T) {
 	})
 
 	t.Run("payer is ignored outside the french extended format", func(t *testing.T) {
-		doc, err := testInvoiceFromFormat(fixture, ubl.FormatPeppol)
+		doc, err := testInvoiceFromFormat(fixture, ubl.FormatEN16931)
 		require.NoError(t, err)
 
 		require.NotEmpty(t, doc.PaymentMeans)
@@ -562,7 +562,7 @@ func TestDeliveryTerms(t *testing.T) {
 		require.NoError(t, err)
 
 		require.NotNil(t, doc.DeliveryTerms)
-		assert.Equal(t, "DAP", doc.DeliveryTerms.ID)
+		assert.Equal(t, "DAP", doc.DeliveryTerms.ID.Value)
 		require.NotNil(t, doc.DeliveryTerms.DeliveryLocation)
 		require.NotNil(t, doc.DeliveryTerms.DeliveryLocation.Name)
 		assert.Equal(t, "Port of Le Havre", *doc.DeliveryTerms.DeliveryLocation.Name)
@@ -623,7 +623,7 @@ func TestDeliveryTerms(t *testing.T) {
 		doc, err := ubl.ExportInvoice(withDelivery(t, del), ubl.WithFormat(frubl.FormatExtended))
 		require.NoError(t, err)
 		require.NotNil(t, doc.DeliveryTerms)
-		assert.Equal(t, "2", doc.DeliveryTerms.ID)
+		assert.Equal(t, "2", doc.DeliveryTerms.ID.Value)
 
 		data, err := ubl.Encode(doc)
 		require.NoError(t, err)
