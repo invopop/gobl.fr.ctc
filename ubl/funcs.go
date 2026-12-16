@@ -250,7 +250,7 @@ func exportExtended(_ *goblubl.Format, env *gobl.Envelope, doc goblubl.Document)
 	// name (EXT-FR-FE-186) from the label of the receiver's address.
 	if del := inv.Delivery; del != nil {
 		if code := deliveryTermsCode(del.Ext); code != cbc.CodeEmpty {
-			out.DeliveryTerms = &goblubl.DeliveryTerms{ID: code.String()}
+			out.DeliveryTerms = &goblubl.DeliveryTerms{ID: goblubl.IDType{Value: code.String()}}
 			if del.Receiver != nil && len(del.Receiver.Addresses) > 0 && del.Receiver.Addresses[0].Label != "" {
 				name := del.Receiver.Addresses[0].Label
 				out.DeliveryTerms.DeliveryLocation = &goblubl.Location{Name: &name}
@@ -322,11 +322,11 @@ func importExtended(_ *goblubl.Format, doc goblubl.Document, env *gobl.Envelope)
 	// EXT-FR-FE-BG-14: the delivery terms code into the Incoterm or UNTDID
 	// 4053 delivery extension, and the delivery location name into the label
 	// of the receiver's address.
-	if dt := in.DeliveryTerms; dt != nil && dt.ID != "" {
+	if dt := in.DeliveryTerms; dt != nil && dt.ID.Value != "" {
 		if inv.Delivery == nil {
 			inv.Delivery = new(bill.DeliveryDetails)
 		}
-		inv.Delivery.Ext = inv.Delivery.Ext.Set(deliveryTermsKey(cbc.Code(dt.ID)), cbc.Code(dt.ID))
+		inv.Delivery.Ext = inv.Delivery.Ext.Set(deliveryTermsKey(cbc.Code(dt.ID.Value)), cbc.Code(dt.ID.Value))
 		if dt.DeliveryLocation != nil && dt.DeliveryLocation.Name != nil && *dt.DeliveryLocation.Name != "" {
 			if inv.Delivery.Receiver == nil {
 				inv.Delivery.Receiver = new(org.Party)
