@@ -105,41 +105,38 @@ inline) when they construct an ack 305 status.
 
 ## 3. (`StatusLine.Key`, `Status.Type`) → `ProcessConditionCode`
 
-Each Flow 6 process code (MDT-105) maps 1:1 to a (key, type) pair.
-The key set is partly drawn from GOBL's `bill.Status*` constants; the
-ones not in stock GOBL are exported by `flow6` itself.
+Each Flow 6 process code (MDT-105) maps to a (key, type) pair on
+`bill.Status`. Several codes share a pair: the normalizer sets the
+default code for the pair and keeps any other code of that pair
+already set on the line's `fr-ctc-flow6-status` extension. Setting the
+extension alone is enough; the key and type are derived from it.
 
-| `bill.StatusLine.Key` | `bill.Status.Type` | Process code | Libellé | Source const |
-|---|---|---|---|---|
-| `issued` | `update` | **200** | Déposée | `bill.StatusEventIssued` |
-| `issued` | `response` | **201** | Émise par la plateforme | `bill.StatusEventIssued` |
-| `acknowledged` | `response` | **202** | Reçue | `bill.StatusEventAcknowledged` |
-| `made-available` | `response` | **203** | Mise à disposition | `ctc.StatusEventMadeAvailable` |
-| `processing` | `response` | **204** | Prise en charge | `bill.StatusEventProcessing` |
-| `accepted` | `response` | **205** | Approuvée | `bill.StatusEventAccepted` |
-| `partially-accepted` | `response` | **206** | Approuvée Partiellement | `ctc.StatusEventPartiallyAccepted` |
-| `disputed` | `response` | **207** | En litige | `ctc.StatusEventDisputed` |
-| `querying` | `response` | **208** | Suspendue | `bill.StatusEventQuerying` |
-| `completed` | `response` | **209** | Complétée | `ctc.StatusEventCompleted` |
-| `rejected` | `response` | **210** | Refusée | `bill.StatusEventRejected` |
-| `paid` | `update` | **211** | Paiement transmis | `bill.StatusEventPaid` (shared) |
-| `paid` | `response` | **212** | Encaissée | `bill.StatusEventPaid` (shared) |
-| `error` | `response` | **213** | Rejetée (sémantique) | `bill.StatusEventError` |
+| `bill.StatusLine.Key` | `bill.Status.Type` | Process code | Libellé |
+|---|---|---|---|
+| `issued` | `update` | **200** | Déposée |
+| `issued` | `response` | **201** | Émise par la plateforme |
+| `acknowledged` | `response` | **202** | Reçue |
+| `other` | `response` | **203** | Mise à disposition |
+| `processing` | `response` | **204** | Prise en charge |
+| `accepted` | `response` | **205** (default) | Approuvée |
+| `accepted` | `response` | **214** | Visée |
+| `rejected` | `response` | **210** (default) | Refusée |
+| `rejected` | `response` | **206** | Approuvée partiellement |
+| `rejected` | `response` | **207** | En litige |
+| `querying` | `response` | **208** | Suspendue |
+| `error` | `response` | **213** (default) | Rejetée (sémantique) |
+| `error` | `response` | **221** | Erreur de routage |
+| `other` | `update` | **209** (default) | Complétée |
+| `other` | `update` | **220** | Annulée |
+| `other` | `update` | **224** | Demande de paiement direct |
+| `other` | `update` | **225** | Affacturée |
+| `other` | `update` | **226** | Affacturée confidentiel |
+| `other` | `update` | **227** | Changement de compte à payer |
+| `other` | `update` | **228** | Non affacturée |
 
-`paid` is the only key that pairs with both `Status.Type` values: the
-same payment event is reported under different CDAR codes depending
-on whether it travels in the transmission phase (PA→PPF, code 211) or
-the treatment phase (seller-side confirms receipt, code 212). When
-the caller uses the `paid` key, `Type` must be set explicitly — the
-flow6 normaliser cannot default it because the key alone is
-ambiguous.
-
-Helpers:
-
-```go
-flow6.CDARProcessCodeFor(line.Key, st.Type)  // → "212", true
-flow6.StatusKeyFor("212")                     // → "paid", "response", true
-```
+The payment codes live on `bill.Payment`, not `bill.Status`: type
+`advice` is **211** (Paiement transmis) and `receipt` is **212**
+(Encaissée).
 
 ---
 

@@ -707,3 +707,96 @@ func TestStatusHasRecipientEndpoint(t *testing.T) {
 		},
 	}), "an inbox alone isn't checked, only its normalized endpoint")
 }
+
+// --- Codes 214, 220, 221, 224-228 ------------------------------------------
+
+func TestStatusLaterCodesDeriveTypeAndKey(t *testing.T) {
+	tests := []struct {
+		code cbc.Code
+		typ  cbc.Key
+		key  cbc.Key
+	}{
+		{"214", bill.StatusTypeResponse, bill.StatusLineAccepted},
+		{"220", bill.StatusTypeUpdate, bill.StatusLineOther},
+		{"224", bill.StatusTypeUpdate, bill.StatusLineOther},
+		{"225", bill.StatusTypeUpdate, bill.StatusLineOther},
+		{"226", bill.StatusTypeUpdate, bill.StatusLineOther},
+		{"227", bill.StatusTypeUpdate, bill.StatusLineOther},
+		{"228", bill.StatusTypeUpdate, bill.StatusLineOther},
+	}
+	for _, tt := range tests {
+		t.Run(tt.code.String(), func(t *testing.T) {
+			st := testStatus(t)
+			st.Type = ""
+			st.Lines[0].Key = ""
+			st.Lines[0].Ext = st.Lines[0].Ext.Set(ExtKeyStatus, tt.code)
+			runNormalize(t, st)
+			require.NoError(t, rules.Validate(st))
+			assert.Equal(t, tt.typ, st.Type)
+			assert.Equal(t, tt.key, st.Lines[0].Key)
+			assert.Equal(t, tt.code, st.Lines[0].Ext.Get(ExtKeyStatus), "the code set on the ext is kept")
+
+			// A second normalization, as a stored status gets, keeps it too.
+			runNormalize(t, st)
+			assert.Equal(t, tt.code, st.Lines[0].Ext.Get(ExtKeyStatus))
+		})
+	}
+}
+
+func TestStatusSharedKeysDefaultToEarlierCode(t *testing.T) {
+	t.Run("(response, accepted) defaults to 205", func(t *testing.T) {
+		st := testStatus(t)
+		st.Type = bill.StatusTypeResponse
+		st.Lines[0].Key = bill.StatusLineAccepted
+		st.Lines[0].Ext = tax.Extensions{}
+		runNormalize(t, st)
+		assert.Equal(t, cbc.Code("205"), st.Lines[0].Ext.Get(ExtKeyStatus))
+	})
+	t.Run("(response, error) defaults to 213", func(t *testing.T) {
+		st := testStatus(t)
+		st.Type = bill.StatusTypeResponse
+		st.Lines[0].Key = bill.StatusLineError
+		st.Lines[0].Ext = tax.Extensions{}
+		runNormalize(t, st)
+		assert.Equal(t, cbc.Code("213"), st.Lines[0].Ext.Get(ExtKeyStatus))
+	})
+}
+
+func TestStatus221RoutingError(t *testing.T) {
+	routingError := func(t *testing.T) *bill.Status {
+		st := testStatus(t)
+		st.Type = ""
+		st.Lines[0].Key = ""
+		st.Lines[0].Ext = st.Lines[0].Ext.Set(ExtKeyStatus, "221")
+		return st
+	}
+
+	t.Run("derives (response, error) and needs no reason", func(t *testing.T) {
+		st := routingError(t)
+		runNormalize(t, st)
+		require.NoError(t, rules.Validate(st))
+		assert.Equal(t, bill.StatusTypeResponse, st.Type)
+		assert.Equal(t, bill.StatusLineError, st.Lines[0].Key)
+		assert.Equal(t, cbc.Code("221"), st.Lines[0].Ext.Get(ExtKeyStatus))
+	})
+
+	t.Run("accepts ROUTAGE_ERR", func(t *testing.T) {
+		st := routingError(t)
+		st.Lines[0].Reasons = []*bill.Reason{
+			{Ext: tax.MakeExtensions().Set(ExtKeyReason, "ROUTAGE_ERR")},
+		}
+		runNormalize(t, st)
+		require.NoError(t, rules.Validate(st))
+	})
+
+	t.Run("rejects any other reason", func(t *testing.T) {
+		st := routingError(t)
+		st.Lines[0].Reasons = []*bill.Reason{
+			{Ext: tax.MakeExtensions().Set(ExtKeyReason, "DEST_INC")},
+		}
+		runNormalize(t, st)
+		err := rules.Validate(st)
+		assert.ErrorContains(t, err, "status code 221")
+		assert.ErrorContains(t, err, "ROUTAGE_ERR")
+	})
+}

@@ -51,7 +51,15 @@ func normalizeStatusLine(s *bill.Status, line *bill.StatusLine) {
 			// 209 (Complétée): the supplier completes a suspended
 			// invoice — an update from the supplier side, with no
 			// dedicated GOBL line key.
-			line.Ext = line.Ext.Set(ExtKeyStatus, "209")
+			line.Ext = line.Ext.SetOneOf(ExtKeyStatus,
+				"209", // completed (default)
+				"220", // cancelled
+				"224", // direct payment request
+				"225", // factored
+				"226", // confidentially factored
+				"227", // payment account change
+				"228", // not factored
+			)
 		default:
 			line.Ext = line.Ext.Delete(ExtKeyStatus)
 		}
@@ -65,7 +73,10 @@ func normalizeStatusLine(s *bill.Status, line *bill.StatusLine) {
 		case bill.StatusLineProcessing:
 			line.Ext = line.Ext.Set(ExtKeyStatus, "204")
 		case bill.StatusLineAccepted:
-			line.Ext = line.Ext.Set(ExtKeyStatus, "205")
+			line.Ext = line.Ext.SetOneOf(ExtKeyStatus,
+				"205", // approved (default)
+				"214", // endorsed
+			)
 		case bill.StatusLineQuerying:
 			line.Ext = line.Ext.Set(ExtKeyStatus, "208")
 		case bill.StatusLineRejected:
@@ -75,7 +86,10 @@ func normalizeStatusLine(s *bill.Status, line *bill.StatusLine) {
 				"206", // partially accepted
 			)
 		case bill.StatusLineError:
-			line.Ext = line.Ext.Set(ExtKeyStatus, "213")
+			line.Ext = line.Ext.SetOneOf(ExtKeyStatus,
+				"213", // semantically rejected (default)
+				"221", // routing error
+			)
 		case bill.StatusLineOther:
 			// 203 (Mise à disposition) has no dedicated GOBL line key
 			// and rides `other` on the response side; 209 (Complétée)
@@ -103,7 +117,7 @@ func prepareStatusWithLine(s *bill.Status, line *bill.StatusLine) {
 		case "204":
 			s.Type = bill.StatusTypeResponse
 			line.Key = bill.StatusLineProcessing
-		case "205":
+		case "205", "214":
 			s.Type = bill.StatusTypeResponse
 			line.Key = bill.StatusLineAccepted
 		case "206", "207", "210":
@@ -112,15 +126,15 @@ func prepareStatusWithLine(s *bill.Status, line *bill.StatusLine) {
 		case "208":
 			s.Type = bill.StatusTypeResponse
 			line.Key = bill.StatusLineQuerying
-		case "213":
+		case "213", "221":
 			s.Type = bill.StatusTypeResponse
 			line.Key = bill.StatusLineError
 		case "203":
 			s.Type = bill.StatusTypeResponse
 			line.Key = bill.StatusLineOther
-		case "209":
-			// Supplier-issued: completes a suspension (208), so it
-			// flows update-wise from the supplier to the customer.
+		case "209", "220", "224", "225", "226", "227", "228":
+			// Supplier-issued, so they flow update-wise from the
+			// supplier to the customer.
 			s.Type = bill.StatusTypeUpdate
 			line.Key = bill.StatusLineOther
 		}
@@ -184,7 +198,7 @@ func billStatusRules() *rules.Set {
 			),
 		),
 		rules.Field("ext",
-			rules.Assert("02", "status ext fr-ctc-flow6-status must be a Status-applicable ProcessConditionCode (200-210 or 213); codes 211, 212 belong on bill.Payment",
+			rules.Assert("02", "status ext fr-ctc-flow6-status must be a Status-applicable ProcessConditionCode (200-210, 213, 214, 220, 221 or 224-228); codes 211, 212 belong on bill.Payment",
 				tax.ExtensionsHasCodes(ExtKeyStatus, statusProcessCodes...),
 			),
 		),
@@ -264,7 +278,7 @@ func billStatusRules() *rules.Set {
 					),
 				),
 				rules.When(
-					bill.StatusLineKeyIn(bill.StatusLineRejected, bill.StatusLineQuerying, bill.StatusLineError),
+					lineHasStatusCodeIn("206", "207", "208", "210", "213"),
 					rules.Field("reasons",
 						rules.Assert("16", "status line reasons require at least one entry when key is rejected, querying or error (BR-FR-CDV-15)",
 							is.Present,
@@ -354,6 +368,18 @@ func billStatusRules() *rules.Set {
 							rules.Field("ext",
 								rules.Assert("22", reasonCodesMsg("213", "Rejetée sémantique", statusReasonCodes213),
 									tax.ExtensionsHasCodes(ExtKeyReason, statusReasonCodes213...),
+								),
+							),
+						),
+					),
+				),
+				rules.When(
+					lineHasStatusCode("221"),
+					rules.Field("reasons",
+						rules.Each(
+							rules.Field("ext",
+								rules.Assert("29", reasonCodesMsg("221", "Erreur de routage", statusReasonCodes221),
+									tax.ExtensionsHasCodes(ExtKeyReason, statusReasonCodes221...),
 								),
 							),
 						),

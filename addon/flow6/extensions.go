@@ -128,6 +128,9 @@ var (
 		"ADR_ERR", "REJ_SEMAN", "REJ_UNI", "REJ_COH", "REJ_ADR",
 		"REJ_CONT_B2G", "REJ_REF_PJ", "REJ_ASS_PJ",
 	}
+	statusReasonCodes221 = []cbc.Code{
+		"ROUTAGE_ERR",
+	}
 )
 
 // reasonCodesMsg renders the permitted reasons for a status code.
@@ -152,6 +155,7 @@ var statusCommentRequiredCodes = []cbc.Code{"208", "210"}
 var statusProcessCodes = []cbc.Code{
 	"200", "201", "202", "203", "204", "205",
 	"206", "207", "208", "209", "210", "213",
+	"214", "220", "221", "224", "225", "226", "227", "228",
 }
 
 // paymentProcessCodes lists the ProcessConditionCodes (MDT-9) valid on
@@ -326,7 +330,8 @@ var extensions = []*cbc.Definition{
 				per document type:
 
 				  - bill.Status accepts 200 / 201 / 202 / 203 / 204 /
-				    205 / 206 / 207 / 208 / 209 / 210 / 213. The
+				    205 / 206 / 207 / 208 / 209 / 210 / 213 / 214 /
+				    220 / 221 / 224 / 225 / 226 / 227 / 228. The
 				    normalizer derives the value from the
 				    (StatusLine.Key, Status.Type) pair via processTable.
 				  - bill.Payment accepts 211 (Paiement transmis) and
@@ -353,6 +358,14 @@ var extensions = []*cbc.Definition{
 			{Code: "211", Name: i18n.String{i18n.EN: "Payment transmitted", i18n.FR: "Paiement transmis"}},
 			{Code: "212", Name: i18n.String{i18n.EN: "Cashed in", i18n.FR: "Encaissée"}},
 			{Code: "213", Name: i18n.String{i18n.EN: "Semantically rejected", i18n.FR: "Rejetée sémantique"}},
+			{Code: "214", Name: i18n.String{i18n.EN: "Endorsed", i18n.FR: "Visée"}},
+			{Code: "220", Name: i18n.String{i18n.EN: "Cancelled", i18n.FR: "Annulée"}},
+			{Code: "221", Name: i18n.String{i18n.EN: "Routing error", i18n.FR: "Erreur de routage"}},
+			{Code: "224", Name: i18n.String{i18n.EN: "Direct payment request", i18n.FR: "Demande de paiement direct"}},
+			{Code: "225", Name: i18n.String{i18n.EN: "Factored", i18n.FR: "Affacturée"}},
+			{Code: "226", Name: i18n.String{i18n.EN: "Confidentially factored", i18n.FR: "Affacturée confidentiel"}},
+			{Code: "227", Name: i18n.String{i18n.EN: "Payment account change", i18n.FR: "Changement de compte à payer"}},
+			{Code: "228", Name: i18n.String{i18n.EN: "Not factored", i18n.FR: "Non affacturée"}},
 		},
 	},
 	{
