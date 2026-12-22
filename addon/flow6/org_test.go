@@ -67,9 +67,36 @@ func TestNormalizeInboxes(t *testing.T) {
 		normalizeInboxes(p)
 		assert.Equal(t, cbc.Key(""), p.Inboxes[2].Key)
 	})
+
+	t.Run("keeps a chorus-pro key on the SIREN-scope inbox", func(t *testing.T) {
+		p := &org.Party{Inboxes: []*org.Inbox{
+			{Key: ctc.InboxKeyChorusPro, Scheme: inboxSchemeSIREN, Code: "X"},
+		}}
+		normalizeInboxes(p)
+		assert.Equal(t, ctc.InboxKeyChorusPro, p.Inboxes[0].Key)
+	})
+
+	t.Run("does not flag another SIREN-scope inbox when a chorus-pro inbox exists", func(t *testing.T) {
+		p := &org.Party{Inboxes: []*org.Inbox{
+			{Key: ctc.InboxKeyChorusPro, Scheme: inboxSchemeSIREN, Code: "X"},
+			{Scheme: inboxSchemeSIREN, Code: "Y"},
+		}}
+		normalizeInboxes(p)
+		assert.Equal(t, cbc.KeyEmpty, p.Inboxes[1].Key)
+	})
 }
 
 func TestNormalizeEndpoints(t *testing.T) {
+	t.Run("copies the chorus-pro inbox", func(t *testing.T) {
+		p := &org.Party{Inboxes: []*org.Inbox{
+			{Scheme: "0088", Code: "5790000435975"},
+			{Key: ctc.InboxKeyChorusPro, Scheme: "0225", Code: "356000000"},
+		}}
+		normalizeEndpoints(p)
+		require.Len(t, p.Endpoints, 1)
+		assert.Equal(t, cbc.URI("iso6523-actorid-upis::0225:356000000"), p.Endpoints[0].URI)
+	})
+
 	t.Run("copies the peppol inbox", func(t *testing.T) {
 		p := &org.Party{Inboxes: []*org.Inbox{
 			{Scheme: "0088", Code: "5790000435975"},

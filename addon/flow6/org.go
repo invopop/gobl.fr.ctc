@@ -76,34 +76,37 @@ func normalizeIdentity(id *org.Identity) {
 	}
 }
 
-// normalizeInboxes flags the SIREN-scope inbox with the peppol key
-// when no other inbox already carries it.
+// normalizeInboxes flags the unkeyed SIREN-scope inbox with the peppol key
+// when no inbox already carries the peppol or chorus-pro key.
 func normalizeInboxes(party *org.Party) {
 	if party == nil || len(party.Inboxes) == 0 {
 		return
 	}
-	hasPeppol := false
+	hasTransportKey := false
 	var sirenInbox *org.Inbox
 	for _, inbox := range party.Inboxes {
 		if inbox == nil {
 			continue
 		}
-		if inbox.Key == org.InboxKeyPeppol {
-			hasPeppol = true
+		if isTransportInbox(inbox) {
+			hasTransportKey = true
 		}
-		if inbox.Scheme == inboxSchemeSIREN {
+		if inbox.Scheme == inboxSchemeSIREN && inbox.Key == cbc.KeyEmpty {
 			sirenInbox = inbox
 		}
 	}
-	if !hasPeppol && sirenInbox != nil {
+
+	if !hasTransportKey && sirenInbox != nil {
 		sirenInbox.Key = org.InboxKeyPeppol
 	}
 }
 
+func isTransportInbox(inbox *org.Inbox) bool {
+	return inbox.Key == org.InboxKeyPeppol || inbox.Key == ctc.InboxKeyChorusPro
+}
+
 // normalizeEndpoints copies the party's inbox into an
-// iso6523-actorid-upis endpoint when it has none: the peppol-keyed inbox,
-// or else the first with a scheme and code. Validation and routing use
-// the endpoint.
+// iso6523-actorid-upis endpoint when it has none.
 func normalizeEndpoints(party *org.Party) {
 	if party.Endpoint(iso.ActorIDScheme) != nil {
 		return
@@ -113,7 +116,7 @@ func normalizeEndpoints(party *org.Party) {
 		if in == nil || in.Scheme == cbc.CodeEmpty || in.Code == cbc.CodeEmpty {
 			continue
 		}
-		if in.Key == org.InboxKeyPeppol {
+		if isTransportInbox(in) {
 			src = in
 			break
 		}

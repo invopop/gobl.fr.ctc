@@ -43,15 +43,14 @@ func normalizeParty(party *org.Party) {
 	ensureEndpointFromInbox(party)
 }
 
-// ensureEndpointFromInbox migrates a deprecated Peppol inbox to the canonical
-// endpoint. en16931 normalizes before this addon, so it misses the peppol key
-// that normalizeInboxes assigns above.
+// ensureEndpointFromInbox normalizes a Peppol or Chorus Pro inbox to
+// the canonical endpoint.
 func ensureEndpointFromInbox(party *org.Party) {
 	if party == nil || party.Endpoint(iso.ActorIDScheme) != nil {
 		return
 	}
 	for _, inbox := range party.Inboxes {
-		if inbox == nil || inbox.Key != org.InboxKeyPeppol {
+		if inbox == nil || !isTransportInbox(inbox) {
 			continue
 		}
 		if inbox.Scheme == cbc.CodeEmpty || inbox.Code == cbc.CodeEmpty {
@@ -205,22 +204,27 @@ func normalizeInboxes(party *org.Party) {
 	if party == nil || len(party.Inboxes) == 0 {
 		return
 	}
-	hasPeppol := false
+	hasTransportKey := false
 	var sirenInbox *org.Inbox
 	for _, inbox := range party.Inboxes {
 		if inbox == nil {
 			continue
 		}
-		if inbox.Key == org.InboxKeyPeppol {
-			hasPeppol = true
+		if isTransportInbox(inbox) {
+			hasTransportKey = true
 		}
-		if inbox.Scheme == inboxSchemeSIREN {
+		if inbox.Scheme == inboxSchemeSIREN && inbox.Key == cbc.KeyEmpty {
 			sirenInbox = inbox
 		}
 	}
-	if !hasPeppol && sirenInbox != nil {
+
+	if !hasTransportKey && sirenInbox != nil {
 		sirenInbox.Key = org.InboxKeyPeppol
 	}
+}
+
+func isTransportInbox(inbox *org.Inbox) bool {
+	return inbox.Key == org.InboxKeyPeppol || inbox.Key == ctc.InboxKeyChorusPro
 }
 
 // -- Helpers --------------------------------------------------------------
