@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/invopop/gobl.fr.ctc/addon/ctc"
 	"github.com/invopop/gobl/catalogues/iso"
 	"github.com/invopop/gobl/cbc"
 	"github.com/invopop/gobl/org"
@@ -99,6 +100,41 @@ func TestNormalizeParty(t *testing.T) {
 		}}
 		normalizeParty(p)
 		assert.Equal(t, cbc.Key(""), p.Inboxes[1].Key)
+	})
+
+	t.Run("keeps a chorus-pro key on the SIREN-scope inbox", func(t *testing.T) {
+		p := &org.Party{Inboxes: []*org.Inbox{
+			{Key: ctc.InboxKeyChorusPro, Scheme: inboxSchemeSIREN, Code: "732829320"},
+		}}
+		normalizeParty(p)
+		assert.Equal(t, ctc.InboxKeyChorusPro, p.Inboxes[0].Key)
+	})
+
+	t.Run("does not flag another SIREN-scope inbox when a chorus-pro inbox exists", func(t *testing.T) {
+		p := &org.Party{Inboxes: []*org.Inbox{
+			{Key: ctc.InboxKeyChorusPro, Scheme: inboxSchemeSIREN, Code: "X"},
+			{Scheme: inboxSchemeSIREN, Code: "Y"},
+		}}
+		normalizeParty(p)
+		assert.Equal(t, cbc.KeyEmpty, p.Inboxes[1].Key)
+	})
+
+	t.Run("keeps any other key on the SIREN-scope inbox", func(t *testing.T) {
+		p := &org.Party{Inboxes: []*org.Inbox{
+			{Key: "other", Scheme: inboxSchemeSIREN, Code: "732829320"},
+		}}
+		normalizeParty(p)
+		assert.Equal(t, cbc.Key("other"), p.Inboxes[0].Key)
+		assert.Empty(t, p.Endpoints)
+	})
+
+	t.Run("migrates a chorus-pro inbox to the canonical endpoint", func(t *testing.T) {
+		p := &org.Party{Inboxes: []*org.Inbox{
+			{Key: ctc.InboxKeyChorusPro, Scheme: inboxSchemeSIREN, Code: "732829320"},
+		}}
+		normalizeParty(p)
+		require.Len(t, p.Endpoints, 1)
+		assert.Equal(t, cbc.URI("iso6523-actorid-upis::0225:732829320"), p.Endpoints[0].URI)
 	})
 
 	t.Run("migrates a peppol inbox to the canonical endpoint", func(t *testing.T) {

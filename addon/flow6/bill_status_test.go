@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/invopop/gobl.fr.ctc/addon/ctc"
 	"github.com/invopop/gobl/bill"
 	"github.com/invopop/gobl/cal"
 	"github.com/invopop/gobl/catalogues/iso"
@@ -79,6 +80,20 @@ func TestStatusHappyPath(t *testing.T) {
 	runNormalize(t, st)
 	require.NoError(t, rules.Validate(st))
 	assert.Equal(t, bill.StatusTypeResponse, st.Type)
+}
+
+func TestStatusChorusProInboxesKeepKeyAndGetEndpoint(t *testing.T) {
+	st := testStatus(t)
+	for _, p := range []*org.Party{st.Supplier, st.Customer} {
+		p.Inboxes[0].Key = ctc.InboxKeyChorusPro
+	}
+
+	runNormalize(t, st)
+	require.NoError(t, rules.Validate(st))
+
+	assert.Equal(t, ctc.InboxKeyChorusPro, st.Supplier.Inboxes[0].Key)
+	require.Len(t, st.Supplier.Endpoints, 1)
+	assert.Equal(t, cbc.URI("iso6523-actorid-upis::0225:356000000_PEP"), st.Supplier.Endpoints[0].URI)
 }
 
 // BR-FR-CDV-03: a CDV must carry a document identifier in Code. gobl.cii falls

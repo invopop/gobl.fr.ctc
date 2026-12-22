@@ -178,6 +178,26 @@ func TestInvoiceB2BInboxOnlyPartiesMigrateToEndpoint(t *testing.T) {
 	assert.Equal(t, cbc.URI("iso6523-actorid-upis::0225:356000000"), inv.Supplier.Endpoints[0].URI)
 }
 
+// A Chorus Pro invoice marks its 0225 inboxes chorus-pro: the key survives
+// normalization and the endpoint is still built from it.
+func TestInvoiceB2BChorusProInboxesMigrateToEndpoint(t *testing.T) {
+	inv := testInvoiceB2BStandard(t)
+	for _, p := range []*org.Party{inv.Supplier, inv.Customer} {
+		p.Endpoints = nil
+		p.Inboxes = []*org.Inbox{
+			{Key: ctc.InboxKeyChorusPro, Scheme: inboxSchemeSIREN, Code: p.Inboxes[0].Code},
+		}
+	}
+
+	require.NoError(t, inv.Calculate())
+	require.NoError(t, rules.Validate(inv))
+
+	assert.Equal(t, ctc.InboxKeyChorusPro, inv.Supplier.Inboxes[0].Key)
+	assert.Equal(t, ctc.InboxKeyChorusPro, inv.Customer.Inboxes[0].Key)
+	require.Len(t, inv.Supplier.Endpoints, 1)
+	assert.Equal(t, cbc.URI("iso6523-actorid-upis::0225:356000000"), inv.Supplier.Endpoints[0].URI)
+}
+
 // BR-FR-21 constrains the buyer's electronic address (BT-49) on a normal B2B
 // invoice; BR-FR-22 constrains the seller's (BT-34) when the document is
 // self-billed. Which party carries the SIREN-matching endpoint therefore

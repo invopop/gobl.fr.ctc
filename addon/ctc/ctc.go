@@ -1,7 +1,8 @@
 // Package ctc defines the DGFiP (Direction Générale des Finances Publiques)
 // definitions shared by the French CTC flow addons (Flow 2 clearance, Flow 6
-// lifecycle and Flow 10 e-reporting): the billing-mode code list and the
-// identifier charset. It is a leaf package, imported by the flows.
+// lifecycle and Flow 10 e-reporting): the billing-mode code list, the
+// identifier charset and the Chorus Pro inbox key. It is a leaf package,
+// imported by the flows.
 package ctc
 
 import (
@@ -12,6 +13,10 @@ import (
 	"github.com/invopop/gobl/i18n"
 	"github.com/invopop/gobl/pkg/here"
 )
+
+// InboxKeyChorusPro marks a party's 0225 inbox as reached through Chorus Pro
+// rather than Peppol, so the flow addons keep it instead of keying it peppol.
+const InboxKeyChorusPro cbc.Key = "chorus-pro"
 
 // SchemeIDCharset is the character class BR-FR-23 (0225 electronic addresses)
 // and BR-FR-24 (0224 private ids) share since XP Z12-012 v1.3.1.
