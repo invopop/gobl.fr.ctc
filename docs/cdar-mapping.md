@@ -118,21 +118,27 @@ extension alone is enough; the key and type are derived from it.
 | `acknowledged` | `response` | **202** | Reçue |
 | `other` | `response` | **203** | Mise à disposition |
 | `processing` | `response` | **204** | Prise en charge |
-| `accepted` | `response` | **205** (default) | Approuvée |
-| `accepted` | `response` | **214** | Visée |
+| `accepted` | `response` | **205** | Approuvée |
+| `endorsed` | `response` | **214** | Visée |
 | `rejected` | `response` | **210** (default) | Refusée |
 | `rejected` | `response` | **206** | Approuvée partiellement |
 | `rejected` | `response` | **207** | En litige |
 | `querying` | `response` | **208** | Suspendue |
 | `error` | `response` | **213** (default) | Rejetée (sémantique) |
 | `error` | `response` | **221** | Erreur de routage |
-| `other` | `update` | **209** (default) | Complétée |
-| `other` | `update` | **220** | Annulée |
-| `other` | `update` | **224** | Demande de paiement direct |
-| `other` | `update` | **225** | Affacturée |
-| `other` | `update` | **226** | Affacturée confidentiel |
+| `completed` | `update` | **209** | Complétée |
+| `cancelled` | `update` or `response` | **220** | Annulée |
+| `factored` | `update` | **225** (default) | Affacturée |
+| `factored` | `update` | **226** | Affacturée confidentiel |
+| `other` | `update` | **224** (default) | Demande de paiement direct |
 | `other` | `update` | **227** | Changement de compte à payer |
 | `other` | `update` | **228** | Non affacturée |
+
+The `endorsed`, `completed`, `factored` and `cancelled` keys are defined
+by the Flow 6 addon, not by GOBL's `bill` package. `cancelled` is an
+`update` unless the status is explicitly a `response`, as the buyer may
+also report a cancellation. An `update` line with key `other` and no
+status code is still read as **209** and moved to `completed`.
 
 The payment codes live on `bill.Payment`, not `bill.Status`: type
 `advice` is **211** (Paiement transmis) and `receipt` is **212**
