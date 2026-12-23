@@ -143,9 +143,9 @@ func TestStatusKeyFilledFromStatusCodeExt(t *testing.T) {
 
 func TestStatus209IsSupplierSideUpdate(t *testing.T) {
 	// 209 (Complétée) — the supplier completing a suspended invoice —
-	// rides (update, other) so the envelope's From/To auto-derivation
+	// rides (update, completed) so the envelope's From/To auto-derivation
 	// points From at the supplier; 203 keeps (response, other).
-	t.Run("ext 209 derives (update, other)", func(t *testing.T) {
+	t.Run("ext 209 derives (update, completed)", func(t *testing.T) {
 		st := testStatus(t)
 		st.Type = ""
 		st.Lines[0].Key = ""
@@ -153,10 +153,20 @@ func TestStatus209IsSupplierSideUpdate(t *testing.T) {
 		runNormalize(t, st)
 		require.NoError(t, rules.Validate(st))
 		assert.Equal(t, bill.StatusTypeUpdate, st.Type)
-		assert.Equal(t, bill.StatusLineOther, st.Lines[0].Key)
+		assert.Equal(t, StatusLineCompleted, st.Lines[0].Key)
 	})
 
-	t.Run("(update, other) derives ext 209", func(t *testing.T) {
+	t.Run("(update, completed) derives ext 209", func(t *testing.T) {
+		st := testStatus(t)
+		st.Type = bill.StatusTypeUpdate
+		st.Lines[0].Key = StatusLineCompleted
+		st.Lines[0].Ext = tax.Extensions{}
+		runNormalize(t, st)
+		require.NoError(t, rules.Validate(st))
+		assert.Equal(t, cbc.Code("209"), st.Lines[0].Ext.Get(ExtKeyStatus))
+	})
+
+	t.Run("(update, other) with no ext still derives 209, as completed", func(t *testing.T) {
 		st := testStatus(t)
 		st.Type = bill.StatusTypeUpdate
 		st.Lines[0].Key = bill.StatusLineOther
@@ -164,6 +174,7 @@ func TestStatus209IsSupplierSideUpdate(t *testing.T) {
 		runNormalize(t, st)
 		require.NoError(t, rules.Validate(st))
 		assert.Equal(t, cbc.Code("209"), st.Lines[0].Ext.Get(ExtKeyStatus))
+		assert.Equal(t, StatusLineCompleted, st.Lines[0].Key)
 	})
 
 	t.Run("ext 203 keeps (response, other)", func(t *testing.T) {
@@ -716,11 +727,11 @@ func TestStatusLaterCodesDeriveTypeAndKey(t *testing.T) {
 		typ  cbc.Key
 		key  cbc.Key
 	}{
-		{"214", bill.StatusTypeResponse, bill.StatusLineAccepted},
-		{"220", bill.StatusTypeUpdate, bill.StatusLineOther},
+		{"214", bill.StatusTypeResponse, StatusLineEndorsed},
+		{"220", bill.StatusTypeUpdate, StatusLineCancelled},
 		{"224", bill.StatusTypeUpdate, bill.StatusLineOther},
-		{"225", bill.StatusTypeUpdate, bill.StatusLineOther},
-		{"226", bill.StatusTypeUpdate, bill.StatusLineOther},
+		{"225", bill.StatusTypeUpdate, StatusLineFactored},
+		{"226", bill.StatusTypeUpdate, StatusLineFactored},
 		{"227", bill.StatusTypeUpdate, bill.StatusLineOther},
 		{"228", bill.StatusTypeUpdate, bill.StatusLineOther},
 	}
@@ -741,6 +752,70 @@ func TestStatusLaterCodesDeriveTypeAndKey(t *testing.T) {
 			assert.Equal(t, tt.code, st.Lines[0].Ext.Get(ExtKeyStatus))
 		})
 	}
+}
+
+func TestStatusFlow6LineKeys(t *testing.T) {
+	tests := []struct {
+		name string
+		typ  cbc.Key // empty: derived from the key
+		key  cbc.Key
+		want cbc.Key // the type expected after normalization
+		code cbc.Code
+	}{
+		{"endorsed", "", StatusLineEndorsed, bill.StatusTypeResponse, "214"},
+		{"completed", "", StatusLineCompleted, bill.StatusTypeUpdate, "209"},
+		{"factored", "", StatusLineFactored, bill.StatusTypeUpdate, "225"},
+		{"cancelled by the supplier", "", StatusLineCancelled, bill.StatusTypeUpdate, "220"},
+		{"cancelled by the customer", bill.StatusTypeResponse, StatusLineCancelled, bill.StatusTypeResponse, "220"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			st := testStatus(t)
+			st.Type = tt.typ
+			st.Lines[0].Key = tt.key
+			st.Lines[0].Ext = tax.Extensions{}
+			runNormalize(t, st)
+			require.NoError(t, rules.Validate(st))
+			assert.Equal(t, tt.want, st.Type)
+			assert.Equal(t, tt.key, st.Lines[0].Key)
+			assert.Equal(t, tt.code, st.Lines[0].Ext.Get(ExtKeyStatus))
+
+			// A second normalization, as a stored status gets, keeps it.
+			runNormalize(t, st)
+			assert.Equal(t, tt.want, st.Type)
+			assert.Equal(t, tt.key, st.Lines[0].Key)
+			assert.Equal(t, tt.code, st.Lines[0].Ext.Get(ExtKeyStatus))
+		})
+	}
+
+	t.Run("factored keeps 226", func(t *testing.T) {
+		st := testStatus(t)
+		st.Type = bill.StatusTypeUpdate
+		st.Lines[0].Key = StatusLineFactored
+		st.Lines[0].Ext = tax.ExtensionsOf(cbc.CodeMap{ExtKeyStatus: "226"})
+		runNormalize(t, st)
+		require.NoError(t, rules.Validate(st))
+		assert.Equal(t, cbc.Code("226"), st.Lines[0].Ext.Get(ExtKeyStatus))
+	})
+
+	t.Run("a key that is neither GOBL's nor Flow 6's is rejected", func(t *testing.T) {
+		st := testStatus(t)
+		runNormalize(t, st)
+		st.Lines[0].Key = "unknown"
+		err := rules.Validate(st)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "status line key must be a recognised Flow 6 event")
+	})
+
+	t.Run("endorsed is not a supplier-side update", func(t *testing.T) {
+		st := testStatus(t)
+		runNormalize(t, st)
+		st.Type = bill.StatusTypeUpdate
+		st.Lines[0].Key = StatusLineEndorsed
+		err := rules.Validate(st)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "consistent with status type 'update'")
+	})
 }
 
 func TestStatusSharedKeysDefaultToEarlierCode(t *testing.T) {

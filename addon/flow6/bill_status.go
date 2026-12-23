@@ -12,6 +12,19 @@ import (
 	"github.com/invopop/gobl/tax"
 )
 
+// Status line keys that Flow 6 adds to the ones defined by GOBL in the
+// bill package
+const (
+	// StatusLineEndorsed (214, Visée)
+	StatusLineEndorsed cbc.Key = "endorsed"
+	// StatusLineCompleted (209, Complétée)
+	StatusLineCompleted cbc.Key = "completed"
+	// StatusLineFactored (225, Affacturée; 226, Affacturée confidentiel)
+	StatusLineFactored cbc.Key = "factored"
+	// StatusLineCancelled (220, Annulée)
+	StatusLineCancelled cbc.Key = "cancelled"
+)
+
 func normalizeStatus(st *bill.Status) {
 	if st == nil {
 		return
@@ -41,22 +54,29 @@ func normalizeStatusLine(s *bill.Status, line *bill.StatusLine) {
 	// the untdid-document-type extension (the form validation checks).
 	migrateDocRefType(line.Doc)
 
+	// 209 (Complétée) used to ride (update, other) as its default code.
+	if s.Type == bill.StatusTypeUpdate && line.Key == bill.StatusLineOther && !line.Ext.Has(ExtKeyStatus) {
+		line.Key = StatusLineCompleted
+	}
+
 	switch s.Type {
 	case bill.StatusTypeUpdate, bill.StatusTypeSystem:
 		// Supplier-side declarations (and system events).
 		switch line.Key {
 		case bill.StatusLineIssued:
 			line.Ext = line.Ext.Set(ExtKeyStatus, "200")
-		case bill.StatusLineOther:
-			// 209 (Complétée): the supplier completes a suspended
-			// invoice — an update from the supplier side, with no
-			// dedicated GOBL line key.
+		case StatusLineCompleted:
+			line.Ext = line.Ext.Set(ExtKeyStatus, "209")
+		case StatusLineCancelled:
+			line.Ext = line.Ext.Set(ExtKeyStatus, "220")
+		case StatusLineFactored:
 			line.Ext = line.Ext.SetOneOf(ExtKeyStatus,
-				"209", // completed (default)
-				"220", // cancelled
-				"224", // direct payment request
-				"225", // factored
+				"225", // factored (default)
 				"226", // confidentially factored
+			)
+		case bill.StatusLineOther:
+			line.Ext = line.Ext.SetOneOf(ExtKeyStatus,
+				"224", // direct payment request (default)
 				"227", // payment account change
 				"228", // not factored
 			)
@@ -73,10 +93,11 @@ func normalizeStatusLine(s *bill.Status, line *bill.StatusLine) {
 		case bill.StatusLineProcessing:
 			line.Ext = line.Ext.Set(ExtKeyStatus, "204")
 		case bill.StatusLineAccepted:
-			line.Ext = line.Ext.SetOneOf(ExtKeyStatus,
-				"205", // approved (default)
-				"214", // endorsed
-			)
+			line.Ext = line.Ext.Set(ExtKeyStatus, "205")
+		case StatusLineEndorsed:
+			line.Ext = line.Ext.Set(ExtKeyStatus, "214")
+		case StatusLineCancelled:
+			line.Ext = line.Ext.Set(ExtKeyStatus, "220")
 		case bill.StatusLineQuerying:
 			line.Ext = line.Ext.Set(ExtKeyStatus, "208")
 		case bill.StatusLineRejected:
@@ -92,8 +113,7 @@ func normalizeStatusLine(s *bill.Status, line *bill.StatusLine) {
 			)
 		case bill.StatusLineOther:
 			// 203 (Mise à disposition) has no dedicated GOBL line key
-			// and rides `other` on the response side; 209 (Complétée)
-			// rides (update, other) — see above.
+			// and rides `other` on the response side.
 			line.Ext = line.Ext.Set(ExtKeyStatus, "203")
 		default:
 			line.Ext = line.Ext.Delete(ExtKeyStatus)
@@ -117,9 +137,12 @@ func prepareStatusWithLine(s *bill.Status, line *bill.StatusLine) {
 		case "204":
 			s.Type = bill.StatusTypeResponse
 			line.Key = bill.StatusLineProcessing
-		case "205", "214":
+		case "205":
 			s.Type = bill.StatusTypeResponse
 			line.Key = bill.StatusLineAccepted
+		case "214":
+			s.Type = bill.StatusTypeResponse
+			line.Key = StatusLineEndorsed
 		case "206", "207", "210":
 			s.Type = bill.StatusTypeResponse
 			line.Key = bill.StatusLineRejected
@@ -132,7 +155,20 @@ func prepareStatusWithLine(s *bill.Status, line *bill.StatusLine) {
 		case "203":
 			s.Type = bill.StatusTypeResponse
 			line.Key = bill.StatusLineOther
-		case "209", "220", "224", "225", "226", "227", "228":
+		case "209":
+			s.Type = bill.StatusTypeUpdate
+			line.Key = StatusLineCompleted
+		case "220":
+			// Supplier-issued unless the status is explicitly a
+			// response, as the buyer may also report a cancellation.
+			if s.Type != bill.StatusTypeResponse {
+				s.Type = bill.StatusTypeUpdate
+			}
+			line.Key = StatusLineCancelled
+		case "225", "226":
+			s.Type = bill.StatusTypeUpdate
+			line.Key = StatusLineFactored
+		case "224", "227", "228":
 			// Supplier-issued, so they flow update-wise from the
 			// supplier to the customer.
 			s.Type = bill.StatusTypeUpdate
@@ -149,9 +185,12 @@ func prepareStatusWithLine(s *bill.Status, line *bill.StatusLine) {
 	switch line.Key {
 	case bill.StatusLineIssued:
 		s.Type = bill.StatusTypeUpdate
+	case StatusLineCompleted, StatusLineFactored, StatusLineCancelled:
+		s.Type = bill.StatusTypeUpdate
 	case bill.StatusLineAcknowledged, bill.StatusLineProcessing,
 		bill.StatusLineAccepted, bill.StatusLineQuerying,
-		bill.StatusLineRejected, bill.StatusLineError:
+		bill.StatusLineRejected, bill.StatusLineError,
+		StatusLineEndorsed:
 		s.Type = bill.StatusTypeResponse
 	}
 }
@@ -192,6 +231,7 @@ func statusHasRecipientEndpoint(v any) bool {
 
 func billStatusRules() *rules.Set {
 	return rules.For(new(bill.Status),
+		rules.Ignore("GOBL-BILL-STATUSLINE-02"),
 		rules.Field("type",
 			rules.Assert("01", "status type must be one of: response, update",
 				is.In(bill.StatusTypeResponse, bill.StatusTypeUpdate),
@@ -274,6 +314,8 @@ func billStatusRules() *rules.Set {
 							bill.StatusLineProcessing, bill.StatusLineAccepted,
 							bill.StatusLineQuerying, bill.StatusLineRejected,
 							bill.StatusLineError, bill.StatusLineOther,
+							StatusLineEndorsed, StatusLineCompleted,
+							StatusLineFactored, StatusLineCancelled,
 						),
 					),
 				),
@@ -402,6 +444,7 @@ func billStatusRules() *rules.Set {
 								bill.StatusLineAccepted, bill.StatusLineQuerying,
 								bill.StatusLineRejected, bill.StatusLineError,
 								bill.StatusLineOther,
+								StatusLineEndorsed, StatusLineCancelled,
 							),
 						),
 					),
@@ -415,10 +458,12 @@ func billStatusRules() *rules.Set {
 					rules.Field("key",
 						rules.Assert("24", "status line key must be consistent with status type 'update'",
 							is.In(
-								// issued → 200 (Déposée); other → 209
+								// issued → 200 (Déposée); completed → 209
 								// (Complétée, supplier-side update).
 								bill.StatusLineIssued,
 								bill.StatusLineOther,
+								StatusLineCompleted, StatusLineFactored,
+								StatusLineCancelled,
 							),
 						),
 					),

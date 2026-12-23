@@ -109,6 +109,18 @@ func goblStatusFromCDAR(cdar *cii.CDAR, r routing) (*bill.Status, error) {
 		}
 	}
 
+	// 220 (Annulée) may be issued by either side. flow6 defaults it to a
+	// supplier-side update, so mark it as a response when the CDV issuer
+	// is the buyer or the buyer's agent.
+	if cdarProcessCode(cdar) == "220" {
+		if issuer := cdar.ExchangedDocument.IssuerTradeParty; issuer != nil {
+			switch cbc.Code(issuer.RoleCode) {
+			case flow6.RoleBuyer, flow6.RoleBuyerAgent:
+				st.Type = bill.StatusTypeResponse
+			}
+		}
+	}
+
 	hydratePartyInboxes(st.Supplier, st.Customer, r)
 	return st, nil
 }

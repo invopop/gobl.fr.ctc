@@ -4,7 +4,7 @@
 		"uuid": "0195ce71-dc9c-72c8-bf2c-9890a4a9f0a2",
 		"dig": {
 			"alg": "sha256",
-			"val": "fb10f163795a58456c599d5d43d28b1212c6ef4406499ae000a4d22c5880a0a9"
+			"val": "a447ddf1cd53b260816ac4cf3f3f140cce077f9f9147472104a1008f7568a8d3"
 		},
 		"to": "iso6523-actorid-upis::0225:200000008"
 	},
@@ -61,7 +61,7 @@
 		"lines": [
 			{
 				"index": 1,
-				"key": "other",
+				"key": "cancelled",
 				"date": "2025-07-01",
 				"doc": {
 					"issue_date": "2025-07-01",

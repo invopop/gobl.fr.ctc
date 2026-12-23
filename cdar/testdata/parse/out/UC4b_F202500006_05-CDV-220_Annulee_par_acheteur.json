@@ -1,0 +1,87 @@
+{
+	"$schema": "https://gobl.org/draft-0/envelope",
+	"head": {
+		"uuid": "0195ce71-dc9c-72c8-bf2c-9890a4a9f0a2",
+		"dig": {
+			"alg": "sha256",
+			"val": "9b8c0e4a963baec4327afac3c4d4146c51ee701f6b912c07314b12b98bba9807"
+		},
+		"to": "iso6523-actorid-upis::0225:100000009"
+	},
+	"doc": {
+		"$schema": "https://gobl.org/draft-0/bill/status",
+		"$addons": [
+			"fr-ctc-flow6-v1"
+		],
+		"uuid": "0195ce71-dc9c-72c8-bf2c-9890a4a9f0a2",
+		"type": "response",
+		"issue_date": "2025-07-02",
+		"issue_time": "16:10:00",
+		"code": "F202500006_220_20250701151000#380_20250701",
+		"supplier": {
+			"name": "VENDEUR",
+			"identities": [
+				{
+					"code": "100000009",
+					"ext": {
+						"iso-scheme-id": "0002"
+					}
+				}
+			],
+			"endpoints": [
+				{
+					"uri": "iso6523-actorid-upis::0225:100000009"
+				}
+			],
+			"inboxes": [
+				{
+					"key": "peppol",
+					"scheme": "0225",
+					"code": "100000009"
+				}
+			],
+			"ext": {
+				"fr-ctc-flow6-role": "SE"
+			}
+		},
+		"customer": {
+			"name": "ACHETEUR",
+			"identities": [
+				{
+					"code": "200000008",
+					"ext": {
+						"iso-scheme-id": "0002"
+					}
+				}
+			],
+			"ext": {
+				"fr-ctc-flow6-role": "BY"
+			}
+		},
+		"lines": [
+			{
+				"index": 1,
+				"key": "cancelled",
+				"date": "2025-07-01",
+				"doc": {
+					"issue_date": "2025-07-01",
+					"code": "F202500006",
+					"identities": [
+						{
+							"code": "100000009",
+							"ext": {
+								"iso-scheme-id": "0002"
+							}
+						}
+					],
+					"ext": {
+						"untdid-document-type": "380"
+					}
+				},
+				"ext": {
+					"fr-ctc-flow6-status": "220"
+				}
+			}
+		]
+	}
+}
