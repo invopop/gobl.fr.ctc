@@ -68,6 +68,7 @@ func normalizeInvoice(inv *bill.Invoice) {
 	normalizeBillingMode(inv)
 	normalizeRequiredNotes(inv)
 	normalizeSTCNote(inv)
+	ctc.NormalizeExemptionNotes(inv)
 }
 
 func normalizeBillingMode(inv *bill.Invoice) {

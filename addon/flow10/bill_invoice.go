@@ -61,6 +61,7 @@ func normalizeInvoice(inv *bill.Invoice) {
 	}
 	normalizeParty(inv.Supplier)
 	normalizeParty(inv.Customer)
+	ctc.NormalizeExemptionNotes(inv)
 	if invoiceIsB2CDoc(inv) {
 		normalizeB2CCategoryOnInvoice(inv)
 		return
