@@ -974,3 +974,24 @@ func validateKnown(t *testing.T, pc *phorm.Client, vesid string, data []byte, kn
 	}
 	assert.Equal(t, known, rules, vesid)
 }
+
+func TestExemptionReasonFromVATEX(t *testing.T) {
+	env := loadEnvelope(t, "peppol-france-extended/invoice-standard.json")
+	inv, ok := env.Extract().(*bill.Invoice)
+	require.True(t, ok)
+	for _, l := range inv.Lines {
+		l.Taxes = tax.Set{{
+			Category: tax.CategoryVAT,
+			Key:      tax.KeyExempt,
+			Ext:      tax.ExtensionsOf(cbc.CodeMap{cef.ExtKeyVATEX: "VATEX-EU-79-C"}),
+		}}
+	}
+	require.NoError(t, env.Calculate())
+	require.NoError(t, env.Validate())
+
+	out, err := goblcii.ExportInvoice(env, goblcii.WithFormat(frcii.FormatCTCExtended))
+	require.NoError(t, err)
+	tx := out.Transaction.Settlement.Tax[0]
+	assert.Equal(t, "VATEX-EU-79-C", tx.ExemptionReasonCode)
+	assert.Equal(t, "Exempt based on article 79, point c of Council Directive 2006/112/EC", tx.ExemptionReason)
+}

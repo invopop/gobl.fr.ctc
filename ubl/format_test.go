@@ -11,6 +11,9 @@ import (
 	frubl "github.com/invopop/gobl.fr.ctc/ubl"
 	ubl "github.com/invopop/gobl.ubl"
 	"github.com/invopop/gobl/bill"
+	"github.com/invopop/gobl/catalogues/cef"
+	"github.com/invopop/gobl/cbc"
+	"github.com/invopop/gobl/tax"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -245,4 +248,27 @@ func TestFindFormat(t *testing.T) {
 		assert.Equal(t, frubl.FormatExtended.CustomizationID, ctx.CustomizationID)
 		assert.Equal(t, "urn:cen.eu:en16931:2017#conformant#urn.cpro.gouv.fr:1p0:extended-ctc-fr", ctx.OutputCustomizationID)
 	})
+}
+
+func TestExemptionReasonFromVATEX(t *testing.T) {
+	env := loadTestEnvelope(t, "france-cius/invoice-fr-cius.json")
+	inv, ok := env.Extract().(*bill.Invoice)
+	require.True(t, ok)
+	for _, l := range inv.Lines {
+		l.Taxes = tax.Set{{
+			Category: tax.CategoryVAT,
+			Key:      tax.KeyExempt,
+			Ext:      tax.ExtensionsOf(cbc.CodeMap{cef.ExtKeyVATEX: "VATEX-EU-79-C"}),
+		}}
+	}
+	require.NoError(t, env.Calculate())
+	require.NoError(t, env.Validate())
+
+	doc, err := ubl.Export(env, ubl.WithFormat(frubl.FormatCIUS))
+	require.NoError(t, err)
+	tc := doc.(*ubl.Invoice).TaxTotal[0].TaxSubtotal[0].TaxCategory
+	require.NotNil(t, tc.TaxExemptionReasonCode)
+	assert.Equal(t, "VATEX-EU-79-C", *tc.TaxExemptionReasonCode)
+	require.NotNil(t, tc.TaxExemptionReason)
+	assert.Equal(t, "Exempt based on article 79, point c of Council Directive 2006/112/EC", *tc.TaxExemptionReason)
 }

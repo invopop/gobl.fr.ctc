@@ -6,6 +6,7 @@ import (
 	"github.com/invopop/gobl.fr.ctc/addon/ctc"
 	"github.com/invopop/gobl/bill"
 	"github.com/invopop/gobl/cal"
+	"github.com/invopop/gobl/catalogues/cef"
 	"github.com/invopop/gobl/catalogues/iso"
 	"github.com/invopop/gobl/cbc"
 	"github.com/invopop/gobl/currency"
@@ -282,4 +283,16 @@ func TestInvoiceForeignCurrencyExchangeRate(t *testing.T) {
 		require.True(t, inv.Totals.Tax.IsZero())
 		assert.False(t, hasCode(inv))
 	})
+}
+
+func TestInvoiceExemptionNote(t *testing.T) {
+	inv := testInvoiceB2BCrossBorder(t)
+	inv.Lines[0].Taxes = tax.Set{{
+		Category: tax.CategoryVAT,
+		Key:      tax.KeyExempt,
+		Ext:      tax.ExtensionsOf(cbc.CodeMap{cef.ExtKeyVATEX: "VATEX-EU-79-C"}),
+	}}
+	require.NoError(t, inv.Calculate())
+	require.NoError(t, rules.Validate(inv))
+	require.Len(t, inv.Tax.Notes, 1)
 }
